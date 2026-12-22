@@ -149,6 +149,11 @@ jobs:
               build: "cp31*-manylinux*"
               manylinux_x86_64_image: manylinux_2_28
 
+          - name: manylinux-riscv64
+            cibw:
+              arch: riscv64
+              build: "*manylinux*"
+
           - name: musllinux
             cibw:
               build: "*musllinux*"
@@ -158,6 +163,11 @@ jobs:
             name: musllinux-aarch64
             cibw:
               arch: aarch64
+              build: "*musllinux*"
+
+          - name: musllinux-riscv64
+            cibw:
+              arch: riscv64
               build: "*musllinux*"
 
           - name: win32
@@ -200,6 +210,13 @@ jobs:
       #   uses: docker/setup-qemu-action@v1
       #   with:
       #     platforms: arm64
+
+      - name: Set up qemu
+        id: qemu
+        if: matrix.cibw.arch == 'riscv64'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: riscv64
 
       - name: setup python
         uses: actions/setup-python@v5
