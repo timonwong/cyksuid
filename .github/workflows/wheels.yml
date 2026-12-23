@@ -108,7 +108,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-12
+          - os: macos-15-intel
             name: mac-cpython
             cibw:
               build: "cp*"
@@ -118,7 +118,7 @@ jobs:
           #   cibw:
           #     build: "pp*"
 
-          - os: macos-14
+          - os: macos-15
             name: mac-arm
             cibw:
               arch: universal2
@@ -149,7 +149,7 @@ jobs:
               skip: "*_i686"
 
           - name: win32
-            os: windows-2019
+            os: windows-2022
             architecture: x86
             cibw:
               build: "cp*win32"
@@ -162,7 +162,7 @@ jobs:
           #   cibw:
           #     build: "pp*win_amd64"
 
-          - os: windows-2019
+          - os: windows-2022
             name: win_amd64
             architecture: x64
             cibw:
