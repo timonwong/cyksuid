@@ -25,19 +25,19 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - os: macos-13
+          - os: macos-15-intel
             python: "3.7"
 
-          - os: macos-14
+          - os: macos-15
             python: "3.12"
 
-          - os: macos-14
+          - os: macos-15
             python: "3.13"
 
           #- os: macos-13
           #  python: pypy-3.9
 
-          - os: ubuntu-20.04
+          - os: ubuntu-22.04
             python: "3.7"
 
           #- os: ubuntu-22.04
@@ -60,9 +60,6 @@ jobs:
 
           - os: ubuntu-22.04
             python: "3.12"
-
-          - os: ubuntu-22.04
-            python: "3.13"
 
           - os: ubuntu-22.04
             python: "3.13"
