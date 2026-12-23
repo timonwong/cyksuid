@@ -129,6 +129,12 @@ jobs:
               arch: x86_64
               build: "*manylinux*"
 
+          - os: ubuntu-24.04-arm
+            name: manylinux-aarch64
+            cibw:
+              arch: aarch64
+              build: "*manylinux*"
+
           # skip due to time_t restrictions
           # - name: manylinux-i686
           #   cibw:
@@ -147,6 +153,12 @@ jobs:
             cibw:
               build: "*musllinux*"
               skip: "*_i686"
+
+          - os: ubuntu-24.04-arm
+            name: musllinux-aarch64
+            cibw:
+              arch: aarch64
+              build: "*musllinux*"
 
           - name: win32
             os: windows-2022
