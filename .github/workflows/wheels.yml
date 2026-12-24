@@ -32,23 +32,27 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-name: Release
+name: Wheels
 
 on:
   push:
-    branches:
-      - master
     tags:
       - "v**"
   pull_request:
     paths:
       - setup.py
       - .github/workflows/wheels.yml
+  workflow_call:
+    inputs:
+      publish:
+        description: Publish wheels and sdist to PyPI
+        type: boolean
+        default: false
+      ref:
+        description: Git ref to build
+        type: string
+        default: ""
   workflow_dispatch: {}
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   PYTHONUNBUFFERED: "1"
@@ -60,6 +64,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: setup python
         uses: actions/setup-python@v5
@@ -84,7 +90,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish to PyPI
-        if: startsWith(github.ref, 'refs/tags/')
+        if: inputs.publish == true || startsWith(github.ref, 'refs/tags/')
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
@@ -203,6 +209,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       # - name: Set up qemu
       #   id: qemu
@@ -262,7 +270,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish wheels to PyPI
-        if: startsWith(github.ref, 'refs/tags/')
+        if: inputs.publish == true || startsWith(github.ref, 'refs/tags/')
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.TWINE_PASSWORD }}
