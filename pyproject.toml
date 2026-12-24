@@ -40,9 +40,9 @@ build-verbosity = "1"
 manylinux-x86_64-image = "manylinux2014"
 manylinux-i686-image = "manylinux2014"
 manylinux-aarch64-image = "manylinux2014"
-musllinux-aarch64-image = "musllinux_1_1"
-musllinux-i686-image = "musllinux_1_1"
-musllinux-x86_64-image = "musllinux_1_1"
+musllinux-aarch64-image = "musllinux_1_2"
+musllinux-i686-image = "musllinux_1_2"
+musllinux-x86_64-image = "musllinux_1_2"
 
 [tool.cibuildwheel.linux.environment]
 CFLAGS = "-Wl,-strip-all"
@@ -56,12 +56,6 @@ MACOSX_DEPLOYMENT_TARGET = "10.9"
 [[tool.cibuildwheel.overrides]]
 select = "*macos*{universal2,arm64}*"
 environment = { MACOSX_DEPLOYMENT_TARGET = "10.15" }
-
-# manylinux2010 for (less) old cp37-9, pp37-8
-[[tool.cibuildwheel.overrides]]
-select = "cp3{7,8,9}-* pp3{7,8}-*"
-manylinux-x86_64-image = "manylinux2010"
-manylinux-i686-image = "manylinux2010"
 
 # note: manylinux_2_28 builds are added
 # in .github/workflows/wheels.yml
