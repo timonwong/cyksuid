@@ -222,7 +222,7 @@ jobs:
       - name: Set up qemu
         id: qemu
         if: matrix.cibw.arch == 'riscv64'
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
         with:
           platforms: riscv64
 
