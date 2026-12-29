@@ -192,9 +192,9 @@ cdef class FastGenerator:
     cdef long long _pid
     cdef Py_ssize_t _available
 
-    def __cinit__(self):
-        # A non-trivial __cinit__ also prevents Cython from pickling unused payloads.
-        self._pool = b''
+    def __reduce__(self):
+        # A copy would issue the same unused payloads as the original generator.
+        raise TypeError("FastGenerator cannot be copied or pickled")
 
     # Tracing must not run Python between reserving and reading a slice.
     @cython.linetrace(False)
