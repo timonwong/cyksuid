@@ -1,0 +1,10 @@
+{
+  "name": "cyksuid-release-pr",
+  "private": true,
+  "scripts": {
+    "test": "node --test release-pr.test.cjs"
+  },
+  "dependencies": {
+    "release-please": "17.13.1"
+  }
+}
