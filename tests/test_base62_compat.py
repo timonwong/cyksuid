@@ -28,7 +28,33 @@ def test_base62_carries_and_padding():
         encoded = reference_encode(value)
         assert fast_b62encode(raw) == encoded
         assert fast_b62decode(encoded) == raw
-        assert parse(encoded.decode("ascii")).bytes == raw
+        uid = parse(encoded.decode("ascii"))
+        assert uid.bytes == raw
+        assert uid.encoded == encoded
+        assert str(uid) == encoded.decode("ascii")
+
+
+@pytest.mark.parametrize("cls", [Ksuid, Ksuid40, Ksuid48])
+def test_encoding_respects_subclass_properties(cls):
+    raw = bytes(range(20))
+    uid = cls(raw)
+    assert type(uid.encoded) is bytes
+    assert str(uid) == fast_b62encode(raw).decode("ascii")
+
+    class CustomBytes(cls):
+        @property
+        def bytes(self):
+            return bytes(20)
+
+    class CustomEncoding(cls):
+        @property
+        def encoded(self):
+            return b"custom"
+
+    assert CustomBytes(raw).encoded == b"0" * 27
+    assert str(CustomBytes(raw)) == "0" * 27
+    assert str(CustomEncoding(raw)) == "custom"
+    assert repr(CustomEncoding(raw)) == "KSUID('custom')"
 
 
 @pytest.mark.parametrize("decode", [fast_b62decode, parse])

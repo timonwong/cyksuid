@@ -3,11 +3,12 @@ import sys as _sys
 from datetime import datetime, timezone
 
 cimport cython
-from cpython.unicode cimport PyUnicode_AsUTF8AndSize
+from cpython.unicode cimport PyUnicode_AsUTF8AndSize, PyUnicode_DecodeASCII
 from cython.operator cimport dereference
 
 from cyksuid.fast_base62 cimport (BASE62_BYTE_LENGTH, BASE62_ENCODED_LENGTH,
-                                  _fast_b62decode_into, _fast_b62encode)
+                                  _fast_b62decode_into, _fast_b62encode,
+                                  _fast_b62encode_into)
 
 BYTE_LENGTH = BASE62_BYTE_LENGTH
 STRING_ENCODED_LENGTH = BASE62_ENCODED_LENGTH
@@ -19,6 +20,11 @@ MAX_ENCODED = b"aWgEPTl1tmebfsQzFP4bxwgy80V"
 cdef _urandom = os.urandom
 cdef _getpid = os.getpid
 cdef bint _gil_enabled = not hasattr(_sys, '_is_gil_enabled') or _sys._is_gil_enabled()
+
+
+cdef inline bint _uses_builtin_encoding(object uid) noexcept:
+    # Subclasses can override either bytes or encoded.
+    return type(uid) is Ksuid or type(uid) is Ksuid40 or type(uid) is Ksuid48
 
 
 cdef class _KsuidMixin(object):
@@ -105,6 +111,10 @@ cdef class _KsuidMixin(object):
     @property
     def encoded(self):
         """Base62 encoded representation of the ID."""
+        cdef MemoryView raw
+        if _uses_builtin_encoding(self):
+            raw = self.uid_.raw()
+            return _fast_b62encode(raw.data, raw.size)
         cdef bytes b = self.bytes
         return _fast_b62encode(b, len(b))
 
@@ -118,7 +128,13 @@ cdef class _KsuidMixin(object):
         return 'KSUID(%r)' % str(self)
 
     def __str__(self):
-        return self.encoded.decode('ascii')
+        cdef char text[BASE62_ENCODED_LENGTH]
+        cdef MemoryView raw
+        if not _uses_builtin_encoding(self):
+            return self.encoded.decode('ascii')
+        raw = self.uid_.raw()
+        _fast_b62encode_into(text, raw.data, raw.size)
+        return PyUnicode_DecodeASCII(text, BASE62_ENCODED_LENGTH, NULL)
 
     def __bool__(self):
         return not self.uid_.empty()
@@ -214,8 +230,14 @@ cdef class FastGenerator:
             self._pid = pid
             self._available = 256
 
+        # Keep this batch alive even if allocating the ID triggers another refill.
+        batch = self._pool
         self._available -= 16
-        return Ksuid(payload=self._pool[self._available:self._available + 16])
+        cdef Py_ssize_t offset = self._available
+        cdef Ksuid uid = Ksuid.__new__(Ksuid)
+        cdef const uint8_t* data = batch
+        uid.uid_.assign_from_payload(data + offset, 16)
+        return uid
 
 
 def ksuid(time_func=None, rand_func=None, ksuid_cls=Ksuid):

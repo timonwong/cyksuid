@@ -1,11 +1,8 @@
 from cpython.bytes cimport PyBytes_FromStringAndSize
 
 
-cdef bytes _fast_b62encode(const uint8_t* src, size_t src_len):
-    cdef char[BASE62_ENCODED_LENGTH] dst_buf
-    cdef int err_code
-
-    err_code = ksuid_b62_encode(dst_buf, BASE62_ENCODED_LENGTH, src, src_len)
+cdef int _fast_b62encode_into(char* dst, const uint8_t* src, size_t src_len) except -1:
+    cdef int err_code = ksuid_b62_encode(dst, BASE62_ENCODED_LENGTH, src, src_len)
 
     # Checking error codes
     if err_code != 0:
@@ -18,6 +15,12 @@ cdef bytes _fast_b62encode(const uint8_t* src, size_t src_len):
         else:
             raise ValueError("Unknown error: %d" % err_code)  # pragma: no cover
 
+    return 0
+
+
+cdef bytes _fast_b62encode(const uint8_t* src, size_t src_len):
+    cdef char[BASE62_ENCODED_LENGTH] dst_buf
+    _fast_b62encode_into(dst_buf, src, src_len)
     return PyBytes_FromStringAndSize(dst_buf, BASE62_ENCODED_LENGTH)
 
 
