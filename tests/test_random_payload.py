@@ -56,7 +56,7 @@ calls.clear()
 b()
 assert calls == [256]
 chunks = [first] + [a().payload for _ in range(15)]
-assert sorted(b''.join(chunks)) == list(range(256))
+assert chunks == [bytes(range(i, i + 16)) for i in range(240, -1, -16)]
 assert calls == [256]
 short_read = True
 try:
@@ -76,11 +76,12 @@ assert calls == [256, 256, 256]
 
 def test_fast_generator_returns_standard_ksuids():
     generate = FastGenerator()
-    for _ in range(33):
-        uid = generate()
+    ids = [generate() for _ in range(33)]
+    for uid in ids:
         assert type(uid) is Ksuid
         assert len(uid.payload) == 16
         assert parse(str(uid)) == uid
+    assert len({uid.payload for uid in ids}) == len(ids)
 
 
 @pytest.mark.parametrize("duplicate", [copy.copy, copy.deepcopy, pickle.dumps])

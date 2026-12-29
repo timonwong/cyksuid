@@ -37,8 +37,7 @@ int ksuid_b62_encode(char* dst, size_t dst_size, const unsigned char* src, size_
     return ERR_B62_INSUFFICIENT_OUTPUT_BUFFER;
   }
 
-  uint32_t parts[5] = {
-      // Bootstrap
+  const uint32_t parts[5] = {
       /* clang-format off */
       (uint32_t)(src[0]) << 24 | (uint32_t)(src[1]) << 16 | (uint32_t)(src[2]) << 8 | (uint32_t)(src[3]),
       (uint32_t)(src[4]) << 24 | (uint32_t)(src[5]) << 16 | (uint32_t)(src[6]) << 8 | (uint32_t)(src[7]),
@@ -48,23 +47,34 @@ int ksuid_b62_encode(char* dst, size_t dst_size, const unsigned char* src, size_
       /* clang-format on */
   };
 
-  for (size_t end = _BASE62_ENCODED_SIZE; end > 2; end -= 5) {
-    uint64_t rem = 0;
-    for (auto& word : parts) {
-      const uint64_t value = (rem << 32) | word;
-      word = static_cast<uint32_t>(value / chunk_base);
-      rem = value % chunk_base;
-    }
+  // Expand each word's place value in base 62^5 once, rather than repeatedly
+  // dividing a 160-bit quotient. Row j, column i = (2^(32*(4-i)) / chunk_base^j) % chunk_base.
+  // Every row sums to < 2^31, so the dot product plus carry fits in uint64_t.
+  static constexpr uint64_t weights[5][5] = {
+      {107176928, 117170144, 91108768, 630435968, 1},
+      {144698879, 286839007, 896657517, 4, 0},
+      {80953756, 36295636, 21, 0, 0},
+      {59632986, 103, 0, 0, 0},
+      {483, 0, 0, 0, 0},
+  };
 
-    uint32_t digits = static_cast<uint32_t>(rem);
+  uint64_t carry = 0;
+  size_t end = _BASE62_ENCODED_SIZE;
+  for (const auto& row : weights) {
+    for (size_t i = 0; i < 5; ++i) {
+      carry += parts[i] * row[i];
+    }
+    uint32_t digits = static_cast<uint32_t>(carry % chunk_base);
+    carry /= chunk_base;
     for (size_t i = 1; i <= 5; ++i) {
       dst[end - i] = table_b2a_base62[digits % 62];
       digits /= 62;
     }
+    end -= 5;
   }
   // After 25 digits the quotient is less than 62^2, including leading zeros.
-  dst[0] = table_b2a_base62[parts[4] / 62];
-  dst[1] = table_b2a_base62[parts[4] % 62];
+  dst[0] = table_b2a_base62[carry / 62];
+  dst[1] = table_b2a_base62[carry % 62];
 
   return 0;
 }
