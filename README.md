@@ -75,9 +75,12 @@ to `ksuid()` to request fresh bytes for every ID.
 
 ## Benchmark
 
-Median time per fixed batch using the v2 API (lower is better). Measurements
-come from 10 paired runs on macOS arm64 with CPython 3.12.14 and Cython 3.0.10,
-alternating which build ran first.
+Results below are from an Apple M3 Max running macOS arm64, CPython 3.12.14
+and Cython 3.0.10. Lower times are better.
+
+### CyKSUID v2 across builds
+
+Median time per fixed batch over 10 paired runs, alternating which build ran first.
 
 | Operation | IDs per batch | [Baseline `d51ff97`](https://github.com/timonwong/cyksuid/commit/d51ff9712487167d95e889f8be85b47a5ab4e8df) | Optimized | Speedup |
 | --- | ---: | ---: | ---: | ---: |
@@ -97,4 +100,35 @@ PYTHONPATH=. python tools/benchmark.py
 ```
 
 To compare builds, run the same script with `PYTHONPATH` pointing to each
-built checkout in turn. For a comparison with `svix-ksuid`, run `make bench`.
+built checkout in turn.
+
+### Python implementations
+
+Median time in **milliseconds per 100,000 IDs**, normalized from seven samples
+of about 300 ms each. Each library uses its default generator. Parsing and
+encoding use the same 27-character Base62 string and corresponding 20-byte ID.
+Here, encoding returns a Python `str`, not the `bytes` measured above.
+A round trip generates a fresh ID, encodes it to text, and parses it back.
+
+| Implementation | Generate | Parse | Encode | Round trip |
+| --- | ---: | ---: | ---: | ---: |
+| CyKSUID v2 | 20 | 6 | 12 | 41 |
+| [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 133 | 192 | 173 | 516 |
+| [ksuid 1.3](https://pypi.org/project/ksuid/1.3/) | 150 | — | — | — |
+| [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 155 | 799 | 219 | 1,190 |
+| [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 164 | 787 | 754 | 1,781 |
+
+- With a separate `os.urandom` call per ID (`ksuid(rand_func=os.urandom)`),
+  CyKSUID generation took **129 ms** per 100,000 IDs instead of 20 ms.
+- The `ksuid` 1.3 release on PyPI only formats IDs as hex. `pyksuid` uses
+  `toBase62()` and `fromBase62()` and does not pad leading zeros. The shared
+  input needs no padding.
+
+After `make build`, run the following with Python 3.10+ and
+[uv](https://docs.astral.sh/uv/) installed. The four external packages all
+import as `ksuid`, so each runs in an isolated environment. The CSV includes
+batch sizes, raw sample times in milliseconds, and normalized medians.
+
+```sh
+python tools/compare.py > build/compare.csv
+```
