@@ -66,28 +66,56 @@ str(uid)        # '2G2IfS6177qFICE3w10eMjgYu89'
 parse(uid.encoded)
 ```
 
+### Optional batch generation
+
+By default, CyKSUID requests fresh random bytes from `os.urandom` for each ID.
+For high-volume generation of standard KSUIDs, reuse a `FastGenerator`:
+
+```python
+from cyksuid.v2 import FastGenerator
+
+generate = FastGenerator()
+ids = [generate() for _ in range(1000)]
+```
+
+Each generator reads 256 random bytes at a time, enough for 16 IDs. It
+discards unused bytes when the PID changes after a fork. If you restore a
+process snapshot with the same PID, create a new generator before use to
+avoid reusing random bytes across instances.
+
 ## Benchmark
 
-```
-platform darwin -- Python 3.11.0, pytest-7.1.3, pluggy-1.0.0
-benchmark: 3.4.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+### Python implementations
 
--------------------------------------------------------------------------------------- benchmark 'test_generate': 2 tests -------------------------------------------------------------------------------------
-Name (time in ns)                 Min                    Max                  Mean              StdDev                Median                IQR            Outliers  OPS (Kops/s)            Rounds  Iterations
----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-test_generate[cyksuid]       292.0278 (1.0)      15,249.9997 (1.0)        438.1552 (1.0)      107.5430 (1.0)        416.9997 (1.0)       0.9895 (1.0)    10589;47969    2,282.2965 (1.0)      137137           1
-test_generate[svix]        1,374.9814 (4.71)     27,458.9984 (1.80)     1,504.6515 (3.43)     454.7297 (4.23)     1,458.9750 (3.50)     42.0259 (42.47)     58;1549      664.6057 (0.29)      16316           1
----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Apple M3 Max, macOS arm64, CPython 3.12.14, Cython 3.0.10. Lower is better.
 
---------------------------------------------------------------------------------------- benchmark 'test_parse': 2 tests ----------------------------------------------------------------------------------------
-Name (time in ns)               Min                    Max                   Mean              StdDev                 Median                 IQR            Outliers  OPS (Kops/s)            Rounds  Iterations
-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-test_parse[cyksuid]        198.3182 (1.0)       1,666.6809 (1.0)         205.4135 (1.0)       14.4218 (1.0)         204.9981 (1.0)        3.3225 (1.0)     1036;5733    4,868.2302 (1.0)      193537          25
-test_parse[svix]        10,750.0236 (54.21)    40,624.9892 (24.37)    11,126.0083 (54.16)    624.4237 (43.30)    11,041.9933 (53.86)    124.9718 (37.61)    580;2705       89.8795 (0.02)      30731           1
-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Median time in **milliseconds per 100,000 IDs**, normalized from seven samples
+of about 300 ms each.
 
-Legend:
-  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
-  OPS: Operations Per Second, computed as 1 / Mean
-============================================================================================ 4 passed in 3.27s =============================================================================================
+| Implementation | Generate (ms) | Generate Base62 (ms) | Parse (ms) | Encode (ms) | Round trip (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CyKSUID (default) | 112 | 128 | 6 | 11 | 134 |
+| CyKSUID (FastGenerator) | 23 | 35 | 6 | 11 | 41 |
+| [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 129 | 306 | 186 | 169 | 492 |
+| [ksuid 1.3](https://pypi.org/project/ksuid/1.3/) | 141 | — | — | — | — |
+| [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 151 | 364 | 721 | 205 | 1,094 |
+| [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 159 | 885 | 746 | 721 | 1,669 |
+
+- **Generate:** Create a new KSUID.
+- **Generate Base62:** Create a new KSUID and encode it as Base62 text.
+- **Parse:** Convert an existing Base62 string into a KSUID.
+- **Encode:** Convert an existing KSUID into Base62 text.
+- **Round trip:** Create, encode, and parse a KSUID.
+
+Both CyKSUID rows share the same parser and encoder. Only `FastGenerator`
+batches random bytes. The PyPI release of `ksuid` 1.3 supports hex only.
+The shared Base62 input needs no padding, which `pyksuid` omits.
+
+After `make build`, run the following with Python 3.10+ and
+[uv](https://docs.astral.sh/uv/) installed. The four external packages all
+import as `ksuid`, so each runs in an isolated environment. The CSV includes
+batch sizes, raw sample times in milliseconds, and normalized medians.
+
+```sh
+python tools/compare.py > build/compare.csv
 ```

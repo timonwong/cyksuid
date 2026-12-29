@@ -1,11 +1,13 @@
 import os
+import sys as _sys
 from datetime import datetime, timezone
 
+cimport cython
+from cpython.unicode cimport PyUnicode_AsUTF8AndSize
 from cython.operator cimport dereference
-from libc.string cimport memcpy
 
 from cyksuid.fast_base62 cimport (BASE62_BYTE_LENGTH, BASE62_ENCODED_LENGTH,
-                                  _fast_b62decode, _fast_b62encode)
+                                  _fast_b62decode_into, _fast_b62encode)
 
 BYTE_LENGTH = BASE62_BYTE_LENGTH
 STRING_ENCODED_LENGTH = BASE62_ENCODED_LENGTH
@@ -15,6 +17,9 @@ EMPTY_BYTES = b'\x00' * BASE62_BYTE_LENGTH
 MAX_ENCODED = b"aWgEPTl1tmebfsQzFP4bxwgy80V"
 
 cdef _urandom = os.urandom
+cdef _getpid = os.getpid
+cdef bint _gil_enabled = not hasattr(_sys, '_is_gil_enabled') or _sys._is_gil_enabled()
+
 
 cdef class _KsuidMixin(object):
     BASE62_LENGTH = BASE62_ENCODED_LENGTH
@@ -176,6 +181,43 @@ cdef class Ksuid48(_KsuidMixin):
         del self.uid_
 
 
+@cython.final
+cdef class FastGenerator:
+    """Generate standard KSUIDs using a private batch of random payloads.
+
+    Reuse the instance across calls. Create a new instance after restoring
+    a process snapshot, since the process ID may not change.
+    """
+    cdef bytes _pool
+    cdef long long _pid
+    cdef Py_ssize_t _available
+
+    def __reduce__(self):
+        # A copy would issue the same unused payloads as the original generator.
+        raise TypeError("FastGenerator cannot be copied or pickled")
+
+    # Tracing must not run Python between reserving and reading a slice.
+    @cython.linetrace(False)
+    def __call__(self):
+        if not _gil_enabled:
+            return Ksuid()
+
+        cdef long long pid = _getpid()
+        cdef bytes batch
+        # A fork copies unused bytes. A concurrent refill may discard a batch
+        # while urandom releases the GIL, but cannot consume a slice twice.
+        if self._pid != pid or self._available == 0:
+            batch = _urandom(256)
+            if len(batch) != 256:
+                raise ValueError("expected 256 random bytes")
+            self._pool = batch
+            self._pid = pid
+            self._available = 256
+
+        self._available -= 16
+        return Ksuid(payload=self._pool[self._available:self._available + 16])
+
+
 def ksuid(time_func=None, rand_func=None, ksuid_cls=Ksuid):
     """Factory to construct KSUID objects.
 
@@ -201,21 +243,35 @@ def ksuid(time_func=None, rand_func=None, ksuid_cls=Ksuid):
 def parse(object s, object ksuid_cls=None):
     """Parse KSUID from a base62 encoded string."""
 
-    cdef bytes buf
+    cdef const char* buf
+    cdef Py_ssize_t buf_size
+    cdef uint8_t raw[BASE62_BYTE_LENGTH]
+    cdef _KsuidMixin uid
     if isinstance(s, str):
-        buf = (<str>s).encode('utf-8')
+        buf = PyUnicode_AsUTF8AndSize(s, &buf_size)
     elif isinstance(s, bytes):
         buf = <bytes>s
+        buf_size = len(<bytes>s)
     else:
         raise TypeError("Expect str or bytes, got %r" % type(s))
 
-    buf_size = len(buf)
     if buf_size != BASE62_ENCODED_LENGTH:
         raise TypeError("invalid encoded KSUID string")
 
     if not ksuid_cls:
         ksuid_cls = Ksuid
-    return ksuid_cls(_fast_b62decode(buf, buf_size))
+    _fast_b62decode_into(raw, buf, buf_size)
+    # Only the built-in constructors are known to do a plain raw assignment.
+    if ksuid_cls is Ksuid:
+        uid = Ksuid.__new__(Ksuid)
+    elif ksuid_cls is Ksuid40:
+        uid = Ksuid40.__new__(Ksuid40)
+    elif ksuid_cls is Ksuid48:
+        uid = Ksuid48.__new__(Ksuid48)
+    else:
+        return ksuid_cls(raw[:BASE62_BYTE_LENGTH])
+    uid.uid_.assign(raw, BASE62_BYTE_LENGTH)
+    return uid
 
 
 # Represents a completely empty (invalid) KSUID

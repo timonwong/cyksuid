@@ -73,6 +73,11 @@ class Ksuid40(Ksuid):
 class Ksuid48(Ksuid):
     """KSUID with 48 bit timestamp."""
 
+class FastGenerator:
+    """Generate standard KSUIDs from an instance-local batch of random bytes."""
+
+    def __call__(self) -> Ksuid: ...
+
 def ksuid(
     time_func: Optional[hints.TimeFunc] = None,
     rand_func: Optional[hints.RandFunc] = None,
