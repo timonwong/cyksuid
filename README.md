@@ -90,21 +90,21 @@ avoid reusing random bytes across instances.
 Apple M3 Max, macOS arm64, CPython 3.12.14, Cython 3.0.10. Lower is better.
 
 Median time in **milliseconds per 100,000 IDs**, normalized from seven samples
-of about 300 ms each. Each library uses its default generator. Parsing and
-encoding use the same 27-character Base62 string and corresponding 20-byte ID.
-Encoding returns a Python `str`.
-A round trip generates a fresh ID, encodes it to text, and parses it back.
+of about 300 ms each. Parsing and encoding use the same 27-character Base62
+string and corresponding 20-byte ID. A round trip generates a fresh ID,
+encodes it to a Python `str`, and parses it back.
 
-| Implementation | Generate | Parse | Encode | Round trip |
+| Implementation | Generate (ms) | Parse (ms) | Encode (ms) | Round trip (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| CyKSUID v2 | 114 | 6 | 11 | 133 |
+| CyKSUID (default) | 114 | 6 | 11 | 133 |
+| CyKSUID (FastGenerator) | 23 | 6 | 11 | 39 |
 | [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 126 | 180 | 167 | 493 |
 | [ksuid 1.3](https://pypi.org/project/ksuid/1.3/) | 141 | — | — | — |
 | [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 144 | 727 | 208 | 1,097 |
 | [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 155 | 750 | 713 | 1,708 |
 
-- With the optional `FastGenerator`, CyKSUID took **23 ms** to generate
-  100,000 IDs and **39 ms** for 100,000 round trips.
+- Both CyKSUID rows use the same v2 parser and encoder, so those two timings
+  are shared. Only the `FastGenerator` row uses batched random bytes.
 - The `ksuid` 1.3 release on PyPI only formats IDs as hex. `pyksuid` uses
   `toBase62()` and `fromBase62()` and does not pad leading zeros. The shared
   input needs no padding.
