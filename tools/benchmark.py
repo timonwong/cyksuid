@@ -2,18 +2,24 @@
 
 from timeit import Timer
 
+from cyksuid import v2
 from cyksuid.v2 import ksuid, parse
 
 text = "Afwp2wWXH1RpvLDMXQkmZtUlWzr"
 uid = parse(text)
 
 # Keep batch sizes fixed across builds, targeting hundreds of milliseconds per sample.
-for operation, count in [
+cases = [
     ("ksuid()", 500_000),
     ("parse(text)", 3_000_000),
     ("uid.encoded", 2_500_000),
     ("parse(str(ksuid()))", 400_000),
-]:
+]
+if hasattr(v2, "FastGenerator"):
+    fast = v2.FastGenerator()
+    cases.extend([("fast()", 500_000), ("parse(str(fast()))", 400_000)])
+
+for operation, count in cases:
     timer = Timer(operation, globals=globals())
     timer.timeit(1_000)
     elapsed = timer.timeit(count)

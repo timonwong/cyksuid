@@ -1,7 +1,6 @@
 """Compare published KSUID packages in isolated environments after `make build`."""
 
 import csv
-import os
 import subprocess
 import sys
 from operator import attrgetter
@@ -20,7 +19,7 @@ def workloads(package):
     encode = str
     if package == "cyksuid":
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        from cyksuid.v2 import ksuid as generate, parse
+        from cyksuid.v2 import FastGenerator, ksuid as generate, parse
 
         raw = bytes
     elif package.startswith("svix-ksuid=="):
@@ -45,10 +44,8 @@ def workloads(package):
     generated = generate()
     if len(raw(generated)) != 20:
         raise ValueError(f"{package}: expected a 20-byte ID")
-    env = dict(generate=generate, urandom=os.urandom)
+    env = dict(generate=generate)
     cases = {"generate": "generate()"}
-    if package == "cyksuid":
-        cases["generate_unbatched"] = "generate(rand_func=urandom)"
     if parse is not None:
         uid = parse(TEXT)
         if raw(uid) != RAW or encode(uid) != TEXT:
@@ -57,6 +54,9 @@ def workloads(package):
             raise ValueError(f"{package}: generated ID did not round-trip")
         env.update(parse=parse, encode=encode, text=TEXT, uid=uid)
         cases.update(parse="parse(text)", encode="encode(uid)", roundtrip="parse(encode(generate()))")
+    if package == "cyksuid":
+        env["fast"] = FastGenerator()
+        cases.update(generate_batched="fast()", roundtrip_batched="parse(encode(fast()))")
     return env, cases
 
 
