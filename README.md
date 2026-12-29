@@ -90,24 +90,26 @@ avoid reusing random bytes across instances.
 Apple M3 Max, macOS arm64, CPython 3.12.14, Cython 3.0.10. Lower is better.
 
 Median time in **milliseconds per 100,000 IDs**, normalized from seven samples
-of about 300 ms each. Parsing and encoding use the same 27-character Base62
-string and corresponding 20-byte ID. A round trip generates a fresh ID,
-encodes it to a Python `str`, and parses it back.
+of about 300 ms each.
 
-| Implementation | Generate (ms) | Parse (ms) | Encode (ms) | Round trip (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| CyKSUID (default) | 114 | 6 | 11 | 133 |
-| CyKSUID (FastGenerator) | 23 | 6 | 11 | 39 |
-| [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 126 | 180 | 167 | 493 |
-| [ksuid 1.3](https://pypi.org/project/ksuid/1.3/) | 141 | — | — | — |
-| [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 144 | 727 | 208 | 1,097 |
-| [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 155 | 750 | 713 | 1,708 |
+| Implementation | Generate (ms) | Generate Base62 (ms) | Parse (ms) | Encode (ms) | Round trip (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CyKSUID (default) | 112 | 128 | 6 | 11 | 134 |
+| CyKSUID (FastGenerator) | 23 | 35 | 6 | 11 | 41 |
+| [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 129 | 306 | 186 | 169 | 492 |
+| [ksuid 1.3](https://pypi.org/project/ksuid/1.3/) | 141 | — | — | — | — |
+| [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 151 | 364 | 721 | 205 | 1,094 |
+| [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 159 | 885 | 746 | 721 | 1,669 |
 
-- Both CyKSUID rows use the same v2 parser and encoder, so those two timings
-  are shared. Only the `FastGenerator` row uses batched random bytes.
-- The `ksuid` 1.3 release on PyPI only formats IDs as hex. `pyksuid` uses
-  `toBase62()` and `fromBase62()` and does not pad leading zeros. The shared
-  input needs no padding.
+- **Generate:** Create a new KSUID.
+- **Generate Base62:** Create a new KSUID and encode it as Base62 text.
+- **Parse:** Convert an existing Base62 string into a KSUID.
+- **Encode:** Convert an existing KSUID into Base62 text.
+- **Round trip:** Create, encode, and parse a KSUID.
+
+Both CyKSUID rows share the same parser and encoder. Only `FastGenerator`
+batches random bytes. The PyPI release of `ksuid` 1.3 supports hex only.
+The shared Base62 input needs no padding, which `pyksuid` omits.
 
 After `make build`, run the following with Python 3.10+ and
 [uv](https://docs.astral.sh/uv/) installed. The four external packages all

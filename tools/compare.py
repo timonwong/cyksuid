@@ -53,10 +53,19 @@ def workloads(package):
         if raw(parse(encode(generated))) != raw(generated):
             raise ValueError(f"{package}: generated ID did not round-trip")
         env.update(parse=parse, encode=encode, text=TEXT, uid=uid)
-        cases.update(parse="parse(text)", encode="encode(uid)", roundtrip="parse(encode(generate()))")
+        cases.update(
+            generate_text="encode(generate())",
+            parse="parse(text)",
+            encode="encode(uid)",
+            roundtrip="parse(encode(generate()))",
+        )
     if package == "cyksuid":
         env["fast"] = FastGenerator()
-        cases.update(generate_batched="fast()", roundtrip_batched="parse(encode(fast()))")
+        cases.update(
+            generate_batched="fast()",
+            generate_text_batched="encode(fast())",
+            roundtrip_batched="parse(encode(fast()))",
+        )
     return env, cases
 
 

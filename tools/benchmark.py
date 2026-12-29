@@ -10,14 +10,19 @@ uid = parse(text)
 
 # Keep batch sizes fixed across builds, targeting hundreds of milliseconds per sample.
 cases = [
-    ("ksuid()", 500_000),
+    ("ksuid()", 400_000),
+    ("str(ksuid())", 400_000),
     ("parse(text)", 3_000_000),
-    ("uid.encoded", 2_500_000),
+    ("str(uid)", 1_800_000),
     ("parse(str(ksuid()))", 400_000),
 ]
 if hasattr(v2, "FastGenerator"):
     fast = v2.FastGenerator()
-    cases.extend([("fast()", 500_000), ("parse(str(fast()))", 400_000)])
+    cases.extend([
+        ("fast()", 400_000),
+        ("str(fast())", 400_000),
+        ("parse(str(fast()))", 400_000),
+    ])
 
 for operation, count in cases:
     timer = Timer(operation, globals=globals())
