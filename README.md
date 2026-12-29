@@ -66,28 +66,35 @@ str(uid)        # '2G2IfS6177qFICE3w10eMjgYu89'
 parse(uid.encoded)
 ```
 
+### Random payloads
+
+By default, CyKSUID reads up to 256 bytes at a time from `os.urandom` and
+uses each slice once. A PID change discards unused bytes. If your deployment
+clones running processes without changing their PID, pass `rand_func=os.urandom`
+to `ksuid()` to request fresh bytes for every ID.
+
 ## Benchmark
 
+Median time per fixed batch using the v2 API (lower is better). Measurements
+come from 10 paired runs on macOS arm64 with CPython 3.12.14 and Cython 3.0.10,
+alternating which build ran first.
+
+| Operation | IDs per batch | [Baseline `d51ff97`](https://github.com/timonwong/cyksuid/commit/d51ff9712487167d95e889f8be85b47a5ab4e8df) | Optimized | Speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Generate: `ksuid()` | 500,000 | 572 ms | 101 ms | 5.66× |
+| Parse: `parse(text)` | 3,000,000 | 453 ms | 188 ms | 2.41× |
+| Encode: `uid.encoded` | 2,500,000 | 530 ms | 163 ms | 3.25× |
+| Round trip: `parse(str(ksuid()))` | 400,000 | 627 ms | 155 ms | 4.06× |
+
+Times are rounded to whole milliseconds after computing speedups. Parsing
+and encoding reuse a fixed input; each round trip generates a new ID.
+
+To run one sample of each batch from the repository root:
+
+```sh
+make build
+PYTHONPATH=. python tools/benchmark.py
 ```
-platform darwin -- Python 3.11.0, pytest-7.1.3, pluggy-1.0.0
-benchmark: 3.4.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
 
--------------------------------------------------------------------------------------- benchmark 'test_generate': 2 tests -------------------------------------------------------------------------------------
-Name (time in ns)                 Min                    Max                  Mean              StdDev                Median                IQR            Outliers  OPS (Kops/s)            Rounds  Iterations
----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-test_generate[cyksuid]       292.0278 (1.0)      15,249.9997 (1.0)        438.1552 (1.0)      107.5430 (1.0)        416.9997 (1.0)       0.9895 (1.0)    10589;47969    2,282.2965 (1.0)      137137           1
-test_generate[svix]        1,374.9814 (4.71)     27,458.9984 (1.80)     1,504.6515 (3.43)     454.7297 (4.23)     1,458.9750 (3.50)     42.0259 (42.47)     58;1549      664.6057 (0.29)      16316           1
----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
---------------------------------------------------------------------------------------- benchmark 'test_parse': 2 tests ----------------------------------------------------------------------------------------
-Name (time in ns)               Min                    Max                   Mean              StdDev                 Median                 IQR            Outliers  OPS (Kops/s)            Rounds  Iterations
-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-test_parse[cyksuid]        198.3182 (1.0)       1,666.6809 (1.0)         205.4135 (1.0)       14.4218 (1.0)         204.9981 (1.0)        3.3225 (1.0)     1036;5733    4,868.2302 (1.0)      193537          25
-test_parse[svix]        10,750.0236 (54.21)    40,624.9892 (24.37)    11,126.0083 (54.16)    624.4237 (43.30)    11,041.9933 (53.86)    124.9718 (37.61)    580;2705       89.8795 (0.02)      30731           1
-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-Legend:
-  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
-  OPS: Operations Per Second, computed as 1 / Mean
-============================================================================================ 4 passed in 3.27s =============================================================================================
-```
+To compare builds, run the same script with `PYTHONPATH` pointing to each
+built checkout in turn. For a comparison with `svix-ksuid`, run `make bench`.

@@ -21,11 +21,8 @@ cdef bytes _fast_b62encode(const uint8_t* src, size_t src_len):
     return PyBytes_FromStringAndSize(dst_buf, BASE62_ENCODED_LENGTH)
 
 
-cdef bytes _fast_b62decode(const char* src, size_t src_len):
-    cdef unsigned char[BASE62_BYTE_LENGTH] dst_buf
-    cdef int err_code
-
-    err_code = ksuid_b62_decode(dst_buf, BASE62_BYTE_LENGTH, src, src_len)
+cdef int _fast_b62decode_into(uint8_t* dst, const char* src, size_t src_len) except -1:
+    cdef int err_code = ksuid_b62_decode(dst, BASE62_BYTE_LENGTH, src, src_len)
 
     # Checking error codes
     if err_code != 0:
@@ -37,7 +34,12 @@ cdef bytes _fast_b62decode(const char* src, size_t src_len):
             raise ValueError("Invalid input buffer")  # pragma: no cover
         else:
             raise ValueError("Unknown error: %d" % err_code)  # pragma: no cover
+    return 0
 
+
+cdef bytes _fast_b62decode(const char* src, size_t src_len):
+    cdef uint8_t[BASE62_BYTE_LENGTH] dst_buf
+    _fast_b62decode_into(dst_buf, src, src_len)
     return PyBytes_FromStringAndSize(<char *>dst_buf, BASE62_BYTE_LENGTH)
 
 

@@ -1,0 +1,20 @@
+"""Run with PYTHONPATH=. python tools/benchmark.py after `make build`."""
+
+from timeit import Timer
+
+from cyksuid.v2 import ksuid, parse
+
+text = "Afwp2wWXH1RpvLDMXQkmZtUlWzr"
+uid = parse(text)
+
+# Keep batch sizes fixed across builds, targeting hundreds of milliseconds per sample.
+for operation, count in [
+    ("ksuid()", 500_000),
+    ("parse(text)", 3_000_000),
+    ("uid.encoded", 2_500_000),
+    ("parse(str(ksuid()))", 400_000),
+]:
+    timer = Timer(operation, globals=globals())
+    timer.timeit(1_000)
+    elapsed = timer.timeit(count)
+    print(f"{operation:20} {count:9,d} {elapsed * 1000:4.0f} ms")

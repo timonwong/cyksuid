@@ -1,11 +1,13 @@
 import os
+import sys as _sys
 from datetime import datetime, timezone
 
+cimport cython
+from cpython.unicode cimport PyUnicode_AsUTF8AndSize
 from cython.operator cimport dereference
-from libc.string cimport memcpy
 
 from cyksuid.fast_base62 cimport (BASE62_BYTE_LENGTH, BASE62_ENCODED_LENGTH,
-                                  _fast_b62decode, _fast_b62encode)
+                                  _fast_b62decode_into, _fast_b62encode)
 
 BYTE_LENGTH = BASE62_BYTE_LENGTH
 STRING_ENCODED_LENGTH = BASE62_ENCODED_LENGTH
@@ -15,6 +17,36 @@ EMPTY_BYTES = b'\x00' * BASE62_BYTE_LENGTH
 MAX_ENCODED = b"aWgEPTl1tmebfsQzFP4bxwgy80V"
 
 cdef _urandom = os.urandom
+cdef _getpid = os.getpid
+cdef bint _batch_random = (
+    _urandom is getattr(_sys.modules.get(os.name), 'urandom', None)
+    and (not hasattr(_sys, '_is_gil_enabled') or _sys._is_gil_enabled())
+)
+cdef bytes _pool = b''
+cdef long long _pool_pid = -1
+cdef Py_ssize_t _available = 0
+
+
+# Line tracing could run Python between reserving a slice and copying it.
+@cython.linetrace(False)
+cdef bytes _random_payload(size):
+    global _pool, _pool_pid, _available
+    # Replaced random sources and custom sizes retain their one-call contract.
+    if not _batch_random or type(size) is not int or not 14 <= size <= 16:
+        return _urandom(size)
+
+    cdef Py_ssize_t n = size
+    cdef long long pid = _getpid()
+    # A fork copies unused bytes. Check the PID even for forks outside Python.
+    if pid != _pool_pid or _available < n:
+        # urandom can drop the GIL. Publish a complete batch only after it returns;
+        # concurrent refills can discard bytes but must never share a slice.
+        _pool = _urandom(256)
+        _pool_pid = pid
+        _available = len(_pool)
+    _available -= n
+    return _pool[_available:_available + n]
+
 
 cdef class _KsuidMixin(object):
     BASE62_LENGTH = BASE62_ENCODED_LENGTH
@@ -27,7 +59,7 @@ cdef class _KsuidMixin(object):
         if len(args) == 0:
             if len(kwargs) == 0:
                 # No param given, generate a random payload
-                data = _urandom(self.PAYLOAD_LENGTH_IN_BYTES)
+                data = _random_payload(self.PAYLOAD_LENGTH_IN_BYTES)
             else:
                 data = kwargs["payload"]
 
@@ -50,7 +82,7 @@ cdef class _KsuidMixin(object):
 
     @classmethod
     def from_timestamp(cls, timestamp):
-        cdef bytes payload = _urandom(cls.PAYLOAD_LENGTH_IN_BYTES)
+        cdef bytes payload = _random_payload(cls.PAYLOAD_LENGTH_IN_BYTES)
         return cls(timestamp, payload)
 
     @classmethod
@@ -187,10 +219,11 @@ def ksuid(time_func=None, rand_func=None, ksuid_cls=Ksuid):
     if time_func is None and rand_func is None:
         return ksuid_cls()
 
+    cdef bytes payload
     if rand_func is None:
-        rand_func = _urandom
-
-    cdef bytes payload = rand_func(ksuid_cls.PAYLOAD_LENGTH_IN_BYTES)
+        payload = _random_payload(ksuid_cls.PAYLOAD_LENGTH_IN_BYTES)
+    else:
+        payload = rand_func(ksuid_cls.PAYLOAD_LENGTH_IN_BYTES)
     if time_func is None:
         return ksuid_cls(payload=payload)
 
@@ -201,21 +234,35 @@ def ksuid(time_func=None, rand_func=None, ksuid_cls=Ksuid):
 def parse(object s, object ksuid_cls=None):
     """Parse KSUID from a base62 encoded string."""
 
-    cdef bytes buf
+    cdef const char* buf
+    cdef Py_ssize_t buf_size
+    cdef uint8_t raw[BASE62_BYTE_LENGTH]
+    cdef _KsuidMixin uid
     if isinstance(s, str):
-        buf = (<str>s).encode('utf-8')
+        buf = PyUnicode_AsUTF8AndSize(s, &buf_size)
     elif isinstance(s, bytes):
         buf = <bytes>s
+        buf_size = len(<bytes>s)
     else:
         raise TypeError("Expect str or bytes, got %r" % type(s))
 
-    buf_size = len(buf)
     if buf_size != BASE62_ENCODED_LENGTH:
         raise TypeError("invalid encoded KSUID string")
 
     if not ksuid_cls:
         ksuid_cls = Ksuid
-    return ksuid_cls(_fast_b62decode(buf, buf_size))
+    _fast_b62decode_into(raw, buf, buf_size)
+    # Only the built-in constructors are known to do a plain raw assignment.
+    if ksuid_cls is Ksuid:
+        uid = Ksuid.__new__(Ksuid)
+    elif ksuid_cls is Ksuid40:
+        uid = Ksuid40.__new__(Ksuid40)
+    elif ksuid_cls is Ksuid48:
+        uid = Ksuid48.__new__(Ksuid48)
+    else:
+        return ksuid_cls(raw[:BASE62_BYTE_LENGTH])
+    uid.uid_.assign(raw, BASE62_BYTE_LENGTH)
+    return uid
 
 
 # Represents a completely empty (invalid) KSUID

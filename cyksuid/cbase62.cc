@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include <string.h>
 
 #include "cbase62.h"
 
@@ -26,10 +25,10 @@ static constexpr unsigned char table_a2b_base62[] = {
     /* clang-format on */
 };
 
-int ksuid_b62_encode(char* dst, size_t dst_size, const unsigned char* src, size_t src_size) {
-  const uint64_t SRC_BASE = 4294967296UL;
-  const uint64_t DST_BASE = 62UL;
+// Even five legacy 0xff digits total at most 3,829,735,605, which fits in uint32_t.
+static constexpr uint64_t chunk_base = 62 * 62 * 62 * 62 * 62;
 
+int ksuid_b62_encode(char* dst, size_t dst_size, const unsigned char* src, size_t src_size) {
   if (src_size != _BASE62_BYTE_SIZE) {
     return ERR_B62_INSUFFICIENT_INPUT_BUFFER;
   }
@@ -49,40 +48,28 @@ int ksuid_b62_encode(char* dst, size_t dst_size, const unsigned char* src, size_
       /* clang-format on */
   };
 
-  uint32_t* bp = parts;
-  uint32_t bq[5];
-  size_t bp_len = 5;
-  while (bp_len) {
+  for (size_t end = _BASE62_ENCODED_SIZE; end > 2; end -= 5) {
     uint64_t rem = 0;
-    size_t bq_len = 0;
-
-    for (size_t i = 0; i < bp_len; i++) {
-      uint64_t value = (uint64_t)bp[i] + rem * SRC_BASE;
-      uint64_t digit = value / DST_BASE;
-      rem = value % DST_BASE;
-
-      if (bq_len != 0 || digit != 0) {
-        bq[bq_len++] = (uint32_t)digit;
-      }
+    for (auto& word : parts) {
+      const uint64_t value = (rem << 32) | word;
+      word = static_cast<uint32_t>(value / chunk_base);
+      rem = value % chunk_base;
     }
 
-    dst[--dst_size] = table_b2a_base62[rem];
-    bp = bq;
-    bp_len = bq_len;
+    uint32_t digits = static_cast<uint32_t>(rem);
+    for (size_t i = 1; i <= 5; ++i) {
+      dst[end - i] = table_b2a_base62[digits % 62];
+      digits /= 62;
+    }
   }
-
-  // Add padding at the head of the destination buffer for all bytes that were not set
-  if (dst_size) {
-    memset(dst, '0', dst_size);
-  }
+  // After 25 digits the quotient is less than 62^2, including leading zeros.
+  dst[0] = table_b2a_base62[parts[4] / 62];
+  dst[1] = table_b2a_base62[parts[4] % 62];
 
   return 0;
 }
 
 int ksuid_b62_decode(unsigned char* dst, size_t dst_size, const char* src, size_t src_size) {
-  const uint64_t SRC_BASE = 62UL;
-  const uint64_t DST_BASE = 4294967296UL;
-
   if (src_size != _BASE62_ENCODED_SIZE) {
     return ERR_B62_INSUFFICIENT_INPUT_BUFFER;
   }
@@ -91,51 +78,38 @@ int ksuid_b62_decode(unsigned char* dst, size_t dst_size, const char* src, size_
     return ERR_B62_INSUFFICIENT_OUTPUT_BUFFER;
   }
 
-  // Bootstrap
-  uint8_t parts[_BASE62_ENCODED_SIZE];
-  for (size_t i = 0; i < _BASE62_ENCODED_SIZE; i++) {
-    uint8_t c = src[i];
-    uint8_t v = table_a2b_base62[c & 0x7f];
+  uint8_t digits[_BASE62_ENCODED_SIZE];
+  for (size_t i = 0; i < _BASE62_ENCODED_SIZE; ++i) {
+    const uint8_t c = src[i];
     if (c >= 0x80) {
       return ERR_B62_INVALID_INPUT;
     }
-
-    parts[i] = v;
-  };
-
-  uint8_t bq[_BASE62_ENCODED_SIZE];
-  uint8_t* bp = parts;
-  size_t bp_len = _BASE62_ENCODED_SIZE;
-  while (bp_len) {
-    uint64_t rem = 0;
-    size_t bq_len = 0;
-
-    for (size_t i = 0; i < bp_len; i++) {
-      uint64_t value = (uint64_t)bp[i] + rem * SRC_BASE;
-      uint64_t digit = value / DST_BASE;
-      rem = value % DST_BASE;
-
-      if (bq_len != 0 || digit != 0) {
-        bq[bq_len++] = (uint8_t)digit;
-      }
-    }
-
-    if (dst_size < 4) {
-      return ERR_B62_INSUFFICIENT_OUTPUT_BUFFER;
-    }
-
-    dst[dst_size - 4] = (uint8_t)(rem >> 24);
-    dst[dst_size - 3] = (uint8_t)(rem >> 16);
-    dst[dst_size - 2] = (uint8_t)(rem >> 8);
-    dst[dst_size - 1] = (uint8_t)(rem);
-    dst_size -= 4;
-    bp = bq;
-    bp_len = bq_len;
+    // Preserve the original 0xff digit for non-alphanumeric ASCII.
+    digits[i] = table_a2b_base62[c];
   }
 
-  // Add 'zeros' at the head of the destination buffer for all bytes that were not set
-  if (dst_size) {
-    memset(dst, 0, dst_size);
+  uint32_t parts[5] = {digits[0] * 62u + digits[1]};
+  for (size_t pos = 2; pos < _BASE62_ENCODED_SIZE; pos += 5) {
+    uint32_t chunk = 0;
+    for (size_t i = 0; i < 5; ++i) {
+      chunk = chunk * 62 + digits[pos + i];
+    }
+    uint64_t carry = chunk;
+    for (auto& word : parts) {
+      const uint64_t value = word * chunk_base + carry;
+      word = static_cast<uint32_t>(value);
+      carry = value >> 32;
+    }
+    if (carry) {
+      return ERR_B62_INSUFFICIENT_OUTPUT_BUFFER;
+    }
+  }
+
+  for (auto word : parts) {
+    dst[--dst_size] = static_cast<uint8_t>(word);
+    dst[--dst_size] = static_cast<uint8_t>(word >> 8);
+    dst[--dst_size] = static_cast<uint8_t>(word >> 16);
+    dst[--dst_size] = static_cast<uint8_t>(word >> 24);
   }
 
   return 0;
