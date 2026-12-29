@@ -94,12 +94,12 @@ of about 300 ms each.
 
 | Implementation | Generate (ms) | Generate Base62 (ms) | Parse (ms) | Encode (ms) | Round trip (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| CyKSUID (default) | 112 | 128 | 6 | 11 | 134 |
-| CyKSUID (FastGenerator) | 23 | 35 | 6 | 11 | 41 |
-| [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 129 | 306 | 186 | 169 | 492 |
+| CyKSUID (default) | 115 | 124 | 6 | 4 | 131 |
+| CyKSUID (FastGenerator) | 14 | 19 | 6 | 4 | 26 |
+| [ksuid-python 2.0.0](https://pypi.org/project/ksuid-python/2.0.0/) | 127 | 296 | 181 | 169 | 491 |
 | [ksuid 1.3](https://pypi.org/project/ksuid/1.3/) | 141 | — | — | — | — |
-| [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 151 | 364 | 721 | 205 | 1,094 |
-| [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 159 | 885 | 746 | 721 | 1,669 |
+| [pyksuid 1.3](https://pypi.org/project/pyksuid/1.3/) | 145 | 368 | 757 | 210 | 1,105 |
+| [svix-ksuid 0.7.0](https://pypi.org/project/svix-ksuid/0.7.0/) | 157 | 896 | 777 | 745 | 1,715 |
 
 - **Generate:** Create a new KSUID.
 - **Generate Base62:** Create a new KSUID and encode it as Base62 text.
