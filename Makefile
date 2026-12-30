@@ -8,15 +8,15 @@ build-debug:
 
 .PHONY: coverage
 coverage:
-	CYKSUID_DEBUG=1 uv run pytest -v --cov --cov-report=term --cov-report=xml:coverage.xml
+	CYKSUID_DEBUG=1 uv run python -m pytest -v --cov --cov-report=term --cov-report=xml:coverage.xml
 	@for f in cyksuid/*.pyx; do \
 		echo "Annotating $${f}"; \
-		uv run cython --cplus -3 --annotate-coverage=coverage.xml "$${f}"; \
+		uv run python -m cython --cplus -3 --annotate-coverage=coverage.xml "$${f}"; \
 	done
 
 .PHONY: test
 test:
-	uv run pytest -v
+	uv run python -m pytest -v
 
 .PHONY: bench
 bench:
