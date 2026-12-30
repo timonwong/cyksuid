@@ -27,6 +27,16 @@ async function preview(...messages) {
   return pr;
 }
 
+test('release PR updates the root package version in uv.lock', async () => {
+  const pr = await preview('fix: padding');
+  const update = pr.updates.find(update => update.path === 'uv.lock');
+  assert.ok(update, 'expected a uv.lock update');
+  const locked = update.updater.updateContent(
+    readFileSync(resolve(__dirname, '../..', 'uv.lock'), 'utf8')
+  );
+  assert.match(locked, /name = "cyksuid"\nversion = "2\.1\.2"/);
+});
+
 test('perf bumps minor without moving the entry into Features', async () => {
   const pr = await preview('perf: accelerate Base62 conversion');
   assert.equal(pr.version.toString(), '2.2.0');
