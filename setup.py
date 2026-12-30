@@ -6,7 +6,7 @@ import warnings
 from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 from setuptools import Extension, setup
-from distutils.command import build_ext
+from setuptools.command import build_ext
 
 IS_DEBUG = os.getenv("CYKSUID_DEBUG", "") == "1"
 
@@ -44,13 +44,31 @@ def check_option(name: str) -> bool:
     return False
 
 
-USE_CYTHON = check_option("cython") or check_option("with-cython")
+def _missing_cpp_sources() -> bool:
+    return any(
+        not os.path.exists(path)
+        for path in ("cyksuid/fast_base62.cpp", "cyksuid/_ksuid.cpp")
+    )
+
 
 if check_option("no-cython") or check_option("without-cython"):
     USE_CYTHON = False
+elif (
+    check_option("cython")
+    or check_option("with-cython")
+    or IS_DEBUG
+    or _missing_cpp_sources()
+):
+    USE_CYTHON = True
+else:
+    USE_CYTHON = False
 
 if USE_CYTHON and not HAS_CYTHON:
-    print("WARNING: Cython not installed.  Building without Cython.")
+    if _missing_cpp_sources():
+        raise RuntimeError(
+            "Cython is required to build from .pyx sources when .cpp files are not present."
+        )
+    print("WARNING: Cython not installed. Building without Cython.")
     USE_CYTHON = False
 
 
@@ -87,7 +105,6 @@ class BuildExt(build_ext.build_ext):
         self.extra_link_args: List[str] = []
 
     def finalize_options(self) -> None:
-        super().finalize_options()
         if self.cython_kwargs is None:
             self.cython_kwargs = {
                 "force": True,
@@ -113,6 +130,17 @@ class BuildExt(build_ext.build_ext):
                     "binding": True,
                 }
             )
+
+        if USE_CYTHON:
+            # Cythonize before setuptools.build_ext.finalize_options populates
+            # internal Extension attributes (_needs_stub, _full_name) on each ext.
+            self.distribution.ext_modules = cythonize(
+                self.distribution.ext_modules,
+                compiler_directives=self.cython_compiler_directives,
+                **cast(dict, self.cython_kwargs),
+            )
+
+        super().finalize_options()
 
     def build_extensions(self) -> None:
         is_msvc = self.compiler.compiler_type == "msvc"
@@ -157,12 +185,6 @@ class BuildExt(build_ext.build_ext):
         for e in self.extensions:
             e.extra_compile_args += self.extra_compile_args
 
-        if USE_CYTHON:
-            self.extensions = cythonize(
-                self.extensions,
-                compiler_directives=self.cython_compiler_directives,
-                **cast(dict, self.cython_kwargs),
-            )
         super().build_extensions()
 
     def add_extra_compile_args(self, args: List[str]) -> None:
@@ -244,44 +266,6 @@ class BuildExt(build_ext.build_ext):
         return is_supported
 
 setup(
-    name="cyksuid",
-    version="2.2.0",
-    description="Cython implementation of ksuid",
     ext_modules=ext_modules,
     cmdclass={"build_ext": BuildExt},
-    long_description=open("README.md").read() if os.path.exists("README.md") else "",
-    long_description_content_type="text/markdown",
-    url="https://github.com/timonwong/cyksuid",
-    author="Timon Wong",
-    author_email="timon86.wang@gmail.com",
-    license="BSD",
-    packages=["cyksuid"],
-    package_data={
-        "cyksuid": ["*.pyx", "*.pxd", "*.pyi", "py.typed", "*.h", "*.cc", "*.cpp"],
-    },
-    keywords=["ksuid"],
-    python_requires=">=3.7",
-    classifiers=[
-        "Development Status :: 5 - Production/Stable",
-        "Intended Audience :: Developers",
-        "License :: OSI Approved :: BSD License",
-        "Operating System :: OS Independent",
-        "Programming Language :: Cython",
-        "Programming Language :: Python",
-        "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3 :: Only",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
-        "Programming Language :: Python :: 3.10",
-        "Programming Language :: Python :: 3.11",
-        "Programming Language :: Python :: 3.12",
-        "Topic :: Scientific/Engineering",
-        "Topic :: Software Development",
-        "Topic :: Software Development :: Libraries",
-        "Topic :: Software Development :: Libraries :: Python Modules",
-        "Topic :: Utilities",
-    ],
-    install_requires=[],
-    zip_safe=False,
 )

@@ -1,6 +1,88 @@
 [build-system]
-requires = ["setuptools", "wheel", "packaging"]
+requires = ["setuptools>=61", "cython>=3.0.10"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "cyksuid"
+version = "2.2.0"
+description = "Cython implementation of ksuid"
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+requires-python = ">=3.7"
+authors = [
+    { name = "Timon Wong", email = "timon86.wang@gmail.com" },
+]
+keywords = ["ksuid"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: BSD License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Cython",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/timonwong/cyksuid"
+Repository = "https://github.com/timonwong/cyksuid"
+
+[dependency-groups]
+dev = [
+    "cython>=3.0.10",
+    "mypy; platform_python_implementation != 'PyPy'",
+    "pytest",
+    "pytest-cov",
+    "pytest-rerunfailures",
+    "types-setuptools",
+]
+
+[tool.setuptools]
+packages = ["cyksuid"]
+
+[tool.setuptools.package-data]
+cyksuid = ["*.pyx", "*.pxd", "*.pyi", "py.typed", "*.h", "*.cc", "*.cpp"]
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "setup.py" },
+    { file = "cyksuid/*.pyx" },
+    { file = "cyksuid/*.pxd" },
+    { file = "cyksuid/*.h" },
+    { file = "cyksuid/*.cc" },
+    { env = "CYKSUID_DEBUG" },
+]
+
+[tool.uv.config-settings]
+editable_mode = "compat"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+plugins = ["Cython.Coverage"]
+source = ["cyksuid"]
+parallel = true
+branch = false
+omit = ["tests"]
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover"]
+ignore_errors = true
 
 [tool.cibuildwheel]
 build-verbosity = "1"

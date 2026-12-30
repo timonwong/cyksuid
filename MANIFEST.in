@@ -1,6 +1,6 @@
 include setup.py README.md MANIFEST.in LICENSE
 include cyksuid/py.typed
-recursive-include cyksuid *.h *.c *.cc *.cpp
+recursive-include cyksuid *.h *.cc *.cpp
 recursive-include cyksuid *.pyx *.pxd *.pyi *.py
 
 global-exclude *.pyc

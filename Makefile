@@ -1,24 +1,23 @@
 .PHONY: build
 build:
-	unset CYKSUID_DEBUG; python setup.py build_ext --inplace --with-cython
+	unset CYKSUID_DEBUG && uv sync --reinstall-package cyksuid
 
 .PHONY: build-debug
 build-debug:
-	export CYKSUID_DEBUG=1; python setup.py build_ext --inplace --with-cython
+	CYKSUID_DEBUG=1 uv sync --reinstall-package cyksuid
 
 .PHONY: coverage
-coverage: build-debug
-	PYTHONPATH=. pytest -v --cov --cov-report=term --cov-report=xml:coverage.xml
-	@for f in $(shell find cyksuid -type f -name "*.pyx"); do \
+coverage:
+	CYKSUID_DEBUG=1 uv run pytest -v --cov --cov-report=term --cov-report=xml:coverage.xml
+	@for f in cyksuid/*.pyx; do \
 		echo "Annotating $${f}"; \
-		cython --cplus -3 --annotate-coverage=coverage.xml $${f}; \
+		uv run cython --cplus -3 --annotate-coverage=coverage.xml "$${f}"; \
 	done
 
 .PHONY: test
-test: build
-	PYTHONPATH=. pytest -v
+test:
+	uv run pytest -v
 
 .PHONY: bench
-bench: build
-	pip install svix-ksuid
-	pytest bench.py --benchmark-group-by=func --benchmark-json bench.json
+bench:
+	uv run python tools/benchmark.py
