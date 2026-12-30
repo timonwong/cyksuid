@@ -1,0 +1,103 @@
+name: RISC-V wheel benchmark
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    name: ${{ matrix.policy }} riscv64 (${{ matrix.host.name }})
+    runs-on: ${{ matrix.host.runner }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CIBW_ARCHS: riscv64
+      CIBW_BUILD: "*-${{ matrix.policy }}_riscv64"
+      CIBW_SKIP: "pp*"
+      CIBW_TEST_REQUIRES: pytest
+      CIBW_TEST_COMMAND: "pytest -v {package}/tests"
+
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [manylinux, musllinux]
+        host:
+          - name: native
+            runner: ubuntu-24.04-riscv
+            arch: riscv64
+          - name: qemu
+            runner: ubuntu-22.04
+            arch: x86_64
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify runner architecture and Docker
+        env:
+          EXPECTED_ARCH: ${{ matrix.host.arch }}
+        run: |
+          uname -m
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          docker version
+
+      - name: Set up QEMU
+        if: matrix.host.name == 'qemu'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: riscv64
+
+      # The RISC-V interpreter is available from the RISE runner's tool cache.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          architecture: ${{ matrix.host.name == 'native' && 'riscv64' || 'x64' }}
+
+      - name: Install wheel build tools
+        run: |
+          python3.11 -m venv "$RUNNER_TEMP/wheel-venv"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install setuptools wheel -r tools/wheel-requirements.txt
+          echo "$RUNNER_TEMP/wheel-venv/bin" >> "$GITHUB_PATH"
+
+      - name: List wheel targets
+        run: |
+          python -m cibuildwheel . --print-build-identifiers | tee "$RUNNER_TEMP/build-identifiers.txt"
+          test -s "$RUNNER_TEMP/build-identifiers.txt"
+
+      - name: Generate Cython sources
+        run: |
+          python setup.py build --with-cython
+          rm -rf build
+
+      - name: Build and test wheels
+        env:
+          POLICY: ${{ matrix.policy }}
+          MODE: ${{ matrix.host.name }}
+        run: |
+          SECONDS=0
+          python -m cibuildwheel .
+          elapsed=$SECONDS
+          compgen -G 'wheelhouse/*.whl' > /dev/null
+
+          printf 'commit\tpolicy\tmode\tbuild_and_test_seconds\n%s\t%s\t%s\t%s\n' \
+            "$GITHUB_SHA" "$POLICY" "$MODE" "$elapsed" > "$RUNNER_TEMP/timing.tsv"
+          printf '| Policy | Runner | Build and test |\n| --- | --- | ---: |\n| %s | %s | %s s |\n' \
+            "$POLICY" "$MODE" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload wheels and timing
+        uses: actions/upload-artifact@v7
+        with:
+          name: riscv64-${{ matrix.policy }}-${{ matrix.host.name }}
+          path: |
+            wheelhouse/*.whl
+            ${{ runner.temp }}/build-identifiers.txt
+            ${{ runner.temp }}/timing.tsv
+          if-no-files-found: error
+          retention-days: 7
