@@ -19,7 +19,7 @@ Generated `cyksuid/*.cpp` files are gitignored; `setup.py` compiles from `.pyx` 
 - **v1 vs v2 API semantics**: `cyksuid.ksuid.KSUID` returns a naive UTC `datetime` and `int` `timestamp`; `cyksuid.v2.Ksuid` returns a timezone-aware UTC `datetime` and `float` `timestamp`. Preserve both contracts.
 - **Type stubs**: update `cyksuid/_ksuid.pyi` and `cyksuid/fast_base62.pyi` whenever exported Cython signatures change.
 - **Legacy invalid-Base62 decode**: invalid-character decode behavior is intentionally pinned to commit `d4a1432` for backward compatibility; valid KSUIDs must match Segment's Go reference implementation.
-- **Commits & versioning**: use Conventional Commits. `perf:` commits bump the minor version via custom release-please logic while staying under "Performance Improvements" in the changelog.
+- **Commits & versioning**: use Conventional Commits and release-please's default versioning.
 
 ## References (load on demand)
 
@@ -27,4 +27,4 @@ Generated `cyksuid/*.cpp` files are gitignored; `setup.py` compiles from `.pyx` 
 - **Performance benchmarking or cross-library comparison** → read [`tools/benchmark.py`](tools/benchmark.py) and [`tools/compare.py`](tools/compare.py) (run via `make bench` or `uv run python tools/compare.py`).
 - **C/C++ formatting or static analysis** → follow [`.clang-format`](.clang-format) and [`.clang-tidy`](.clang-tidy).
 - **Cython/C++ compiler flags or wheel build matrix** → read [`setup.py`](setup.py) and `[tool.cibuildwheel]` in [`pyproject.toml`](pyproject.toml).
-- **Release automation, version bumps, or sdist/wheel publishing** → read [`release-please-config.json`](release-please-config.json), [`.github/release-please/release-pr.cjs`](.github/release-please/release-pr.cjs), and [`.github/workflows/wheels.yml`](.github/workflows/wheels.yml).
+- **Release automation, version bumps, or sdist/wheel publishing** → read [`release-please-config.json`](release-please-config.json), [`.github/workflows/release.yml`](.github/workflows/release.yml), and [`.github/workflows/wheels.yml`](.github/workflows/wheels.yml).
