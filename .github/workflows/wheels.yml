@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
 
   wheel:
-    runs-on: ${{ matrix.os || 'ubuntu-22.04' }}
+    runs-on: ${{ matrix.cibw.arch == 'riscv64' && 'ubuntu-24.04-riscv' || matrix.os || 'ubuntu-22.04' }}
 
     env:
       MACOSX_DEPLOYMENT_TARGET: "10.9"
@@ -206,18 +206,11 @@ jobs:
       #   with:
       #     platforms: arm64
 
-      - name: Set up qemu
-        id: qemu
-        if: matrix.cibw.arch == 'riscv64'
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: riscv64
-
       - name: setup python
         uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-          architecture: ${{ matrix.architecture }}
+          architecture: ${{ matrix.architecture || (matrix.cibw.arch == 'riscv64' && 'riscv64' || '') }}
 
       - name: customize mac-arm-64
         if: contains(matrix.os, 'macos') && matrix.cibw.arch
