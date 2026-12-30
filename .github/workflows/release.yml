@@ -69,6 +69,24 @@ jobs:
       contents: read
     uses: ./.github/workflows/wheels.yml
     with:
-      publish: true
       ref: ${{ needs.release-please.outputs.tag_name }}
-    secrets: inherit
+
+  publish-pypi:
+    needs: [release-please, verify, publish]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/cyksuid
+    permissions:
+      # Trusted Publishing exchanges this OIDC token for a short-lived PyPI token
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish distributions to PyPI
+        # Attestations (provenance) are generated and uploaded by default
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
