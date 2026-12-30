@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.1](https://github.com/timonwong/cyksuid/compare/v2.2.0...v2.2.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* invoke uv tools through Python modules ([#65](https://github.com/timonwong/cyksuid/issues/65)) ([2cd5b45](https://github.com/timonwong/cyksuid/commit/2cd5b4578c3f19c2bc84f697d9cc6ea308081a4f))
+
+
+### Miscellaneous Chores
+
+* migrate dev workflow to uv, clean up configs, and add AGENTS.md ([#63](https://github.com/timonwong/cyksuid/issues/63)) ([d76552c](https://github.com/timonwong/cyksuid/commit/d76552c0524f1650bdf69ecea2b4e1221d99347b))
+
 ## [2.2.0](https://github.com/timonwong/cyksuid/compare/v2.1.1...v2.2.0) (2026-12-29)
 
 

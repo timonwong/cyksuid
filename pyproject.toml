@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cyksuid"
-version = "2.2.0"
+version = "2.2.1"
 description = "Cython implementation of ksuid"
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
