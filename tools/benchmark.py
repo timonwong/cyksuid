@@ -1,4 +1,4 @@
-"""Run with PYTHONPATH=. python tools/benchmark.py after `make build`."""
+"""Run with `uv run python tools/benchmark.py` (or `make bench`)."""
 
 from timeit import Timer
 

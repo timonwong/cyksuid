@@ -111,11 +111,11 @@ Both CyKSUID rows share the same parser and encoder. Only `FastGenerator`
 batches random bytes. The PyPI release of `ksuid` 1.3 supports hex only.
 The shared Base62 input needs no padding, which `pyksuid` omits.
 
-After `make build`, run the following with Python 3.10+ and
+After `uv sync` (or `make build`), run the following with Python 3.10+ and
 [uv](https://docs.astral.sh/uv/) installed. The four external packages all
 import as `ksuid`, so each runs in an isolated environment. The CSV includes
 batch sizes, raw sample times in milliseconds, and normalized medians.
 
 ```sh
-python tools/compare.py > build/compare.csv
+uv run python tools/compare.py > build/compare.csv
 ```

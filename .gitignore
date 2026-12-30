@@ -16,6 +16,10 @@ cython_debug/
 *.html
 bench.json
 
+.pytest_cache/
+.mypy_cache/
 .coverage
+.coverage.*
 coverage.xml
 a.out
+a.out.dSYM/

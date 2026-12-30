@@ -14,8 +14,7 @@ concurrency:
 
 env:
   FORCE_COLOR: "1"
-  # only affects Windows, but easiest to set here for now
-  SETUPTOOLS_ENABLE_FEATURES: "legacy-editable"
+  UV_PYTHON_PREFERENCE: "only-system"
 
 jobs:
   test:
@@ -35,17 +34,11 @@ jobs:
           - os: macos-15
             python: "3.13"
 
-          #- os: macos-13
-          #  python: pypy-3.9
-
           - os: ubuntu-22.04
             python: "3.7"
 
-          #- os: ubuntu-22.04
-          #  python: pypy-3.9
-
-          #- os: ubuntu-22.04
-          #  python: pypy-3.7
+          - os: ubuntu-22.04
+            python: "3.8"
 
           - os: ubuntu-22.04
             python: "3.9"
@@ -55,9 +48,6 @@ jobs:
 
           - os: ubuntu-22.04
             python: "3.11"
-
-          - os: ubuntu-22.04
-            python: "3.8"
 
           - os: ubuntu-22.04
             python: "3.12"
@@ -86,36 +76,28 @@ jobs:
           python-version: ${{ matrix.python }}
           architecture: ${{ matrix.arch || 'x64' }}
           allow-prereleases: true
-          cache: pip
+
+      - name: setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
 
       - name: install dependencies
-        run: |
-          pip install --upgrade pip wheel setuptools
-          pip install -r test-requirements.txt
+        run: uv sync --locked
 
       - name: show environment
-        run: |
-          pip freeze
-
-      # preserve pip cache to speed up installation
-      - name: Cache pip
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/pip
-          # Look to see if there is a cache hit for the corresponding requirements file
-          key: ${{ runner.os }}-pip-${{ runner.python }}-${{ hashFiles('*requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
+        run: uv pip list
 
       - name: run coverage
         if: startsWith(matrix.python, 'pypy') == false
-        run: |
-          make coverage
+        run: make coverage
 
       - name: run tests
         if: startsWith(matrix.python, 'pypy')
-        run: |
-          make test
+        run: make test
 
       - name: upload coverage
-        run: codecov
+        uses: codecov/codecov-action@v5
+        with:
+          file: coverage.xml
+          fail_ci_if_error: false

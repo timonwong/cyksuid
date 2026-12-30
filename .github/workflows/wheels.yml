@@ -40,6 +40,7 @@ on:
       - "v**"
   pull_request:
     paths:
+      - pyproject.toml
       - setup.py
       - .github/workflows/wheels.yml
   workflow_call:
