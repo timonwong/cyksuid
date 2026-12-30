@@ -61,6 +61,11 @@
         {
           "type": "generic",
           "path": "cyksuid/__version__.py"
+        },
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value == 'cyksuid')].version"
         }
       ]
     }
