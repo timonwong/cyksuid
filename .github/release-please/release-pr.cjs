@@ -14,6 +14,27 @@ registerVersioningStrategy('perf-minor', options => new PerfMinor(options));
 async function buildManifest(github) {
   const manifest = await Manifest.fromManifest(github, github.repository.defaultBranch);
   manifest.repositoryConfig['.'].versioning = 'perf-minor';
+  const buildPullRequests = manifest.buildPullRequests.bind(manifest);
+  manifest.buildPullRequests = async () => {
+    const pullRequests = await buildPullRequests();
+    for (const pullRequest of pullRequests) {
+      const version = pullRequest.version.toString();
+      pullRequest.updates.push({
+        path: 'uv.lock',
+        createIfMissing: false,
+        updater: {
+          updateContent(content) {
+            const pattern = /(name = "cyksuid"\r?\nversion = ")[^"]+(")/;
+            if (!pattern.test(content)) {
+              throw new Error('cyksuid package entry not found in uv.lock');
+            }
+            return content.replace(pattern, `$1${version}$2`);
+          },
+        },
+      });
+    }
+    return pullRequests;
+  };
   return manifest;
 }
 
