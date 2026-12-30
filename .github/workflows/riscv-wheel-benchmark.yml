@@ -1,4 +1,4 @@
-name: RISC-V wheel benchmark
+name: RISC-V native wheel build
 
 on:
   workflow_dispatch: {}
@@ -8,8 +8,8 @@ permissions:
 
 jobs:
   wheel:
-    name: ${{ matrix.policy }} riscv64 (${{ matrix.host.name }})
-    runs-on: ${{ matrix.host.runner }}
+    name: ${{ matrix.policy }} riscv64 (native)
+    runs-on: ubuntu-24.04-riscv
     timeout-minutes: 120
     defaults:
       run:
@@ -26,13 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         policy: [manylinux, musllinux]
-        host:
-          - name: native
-            runner: ubuntu-24.04-riscv
-            arch: riscv64
-          - name: qemu
-            runner: ubuntu-22.04
-            arch: x86_64
 
     steps:
       - uses: actions/checkout@v7
@@ -40,25 +33,17 @@ jobs:
           persist-credentials: false
 
       - name: Verify runner architecture and Docker
-        env:
-          EXPECTED_ARCH: ${{ matrix.host.arch }}
         run: |
           uname -m
-          test "$(uname -m)" = "$EXPECTED_ARCH"
+          test "$(uname -m)" = "riscv64"
           docker version
-
-      - name: Set up QEMU
-        if: matrix.host.name == 'qemu'
-        uses: docker/setup-qemu-action@v4
-        with:
-          platforms: riscv64
 
       # The RISC-V interpreter is available from the RISE runner's tool cache.
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-          architecture: ${{ matrix.host.name == 'native' && 'riscv64' || 'x64' }}
+          architecture: riscv64
 
       - name: Install wheel build tools
         run: |
@@ -79,7 +64,7 @@ jobs:
       - name: Build and test wheels
         env:
           POLICY: ${{ matrix.policy }}
-          MODE: ${{ matrix.host.name }}
+          MODE: native
         run: |
           SECONDS=0
           python -m cibuildwheel .
@@ -94,7 +79,7 @@ jobs:
       - name: Upload wheels and timing
         uses: actions/upload-artifact@v7
         with:
-          name: riscv64-${{ matrix.policy }}-${{ matrix.host.name }}
+          name: riscv64-${{ matrix.policy }}-native
           path: |
             wheelhouse/*.whl
             ${{ runner.temp }}/build-identifiers.txt
