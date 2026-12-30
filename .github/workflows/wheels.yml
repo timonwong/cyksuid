@@ -49,13 +49,24 @@ on:
         description: Git ref to build
         type: string
         default: ""
-  workflow_dispatch: {}
+      riscv_only:
+        description: Build only the RISC-V wheels
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      riscv_only:
+        description: Build only the RISC-V wheels
+        type: boolean
+        required: true
+        default: true
 
 env:
   PYTHONUNBUFFERED: "1"
 
 jobs:
   sdist:
+    if: ${{ !inputs.riscv_only }}
     runs-on: ubuntu-22.04
 
     steps:
@@ -86,6 +97,7 @@ jobs:
           if-no-files-found: error
 
   wheel:
+    if: ${{ !inputs.riscv_only }}
     runs-on: ${{ matrix.os || 'ubuntu-22.04' }}
 
     env:
@@ -255,3 +267,82 @@ jobs:
           name: wheels-${{ matrix.name }}
           path: "wheelhouse/*"
           if-no-files-found: error
+
+  riscv_native:
+    if: inputs.riscv_only
+    name: ${{ matrix.policy }} riscv64 (native)
+    runs-on: ubuntu-24.04-riscv
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CIBW_ARCHS: riscv64
+      CIBW_BUILD: "*-${{ matrix.policy }}_riscv64"
+      CIBW_SKIP: "pp*"
+      CIBW_TEST_REQUIRES: pytest
+      CIBW_TEST_COMMAND: "pytest -v {package}/tests"
+
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [manylinux, musllinux]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Verify runner architecture and Docker
+        run: |
+          uname -m
+          test "$(uname -m)" = "riscv64"
+          docker version
+
+      - name: setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          architecture: riscv64
+
+      - name: install dependencies
+        run: |
+          python3.11 -m venv "$RUNNER_TEMP/wheel-venv"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install setuptools wheel -r tools/wheel-requirements.txt
+          echo "$RUNNER_TEMP/wheel-venv/bin" >> "$GITHUB_PATH"
+
+      - name: list target wheels
+        run: |
+          python -m cibuildwheel . --print-build-identifiers | tee "$RUNNER_TEMP/build-identifiers.txt"
+          test -s "$RUNNER_TEMP/build-identifiers.txt"
+
+      - name: compile Cython sources
+        run: |
+          python setup.py build --with-cython
+          rm -rf build
+
+      - name: build wheels and run tests
+        env:
+          POLICY: ${{ matrix.policy }}
+        run: |
+          SECONDS=0
+          python -m cibuildwheel .
+          elapsed=$SECONDS
+          compgen -G 'wheelhouse/*.whl' > /dev/null
+
+          printf 'commit\tpolicy\tmode\tbuild_and_test_seconds\n%s\t%s\tnative\t%s\n' \
+            "$GITHUB_SHA" "$POLICY" "$elapsed" > "$RUNNER_TEMP/timing.tsv"
+          printf '| Policy | Runner | Build and test |\n| --- | --- | ---: |\n| %s | native | %s s |\n' \
+            "$POLICY" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheels-riscv64-${{ matrix.policy }}-native
+          path: |
+            wheelhouse/*
+            ${{ runner.temp }}/build-identifiers.txt
+            ${{ runner.temp }}/timing.tsv
+          if-no-files-found: error
+          retention-days: 7
